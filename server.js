@@ -34,6 +34,14 @@ function cleanName(raw) {
   return /^[a-z0-9_-]{1,20}$/.test(name) ? name : null;
 }
 
+// Новые ключи Supabase (sb_secret_...) передаются только в заголовке apikey,
+// старые (service_role, JWT) ещё и в Authorization.
+function authHeaders(extra) {
+  const h = { apikey: SUPABASE_KEY, ...extra };
+  if (!SUPABASE_KEY.startsWith("sb_")) h.Authorization = `Bearer ${SUPABASE_KEY}`;
+  return h;
+}
+
 async function saveSkin(name, buf) {
   if (!USE_SUPABASE) {
     fs.writeFileSync(path.join(LOCAL_DIR, name + ".png"), buf);
@@ -41,12 +49,10 @@ async function saveSkin(name, buf) {
   }
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${name}.png`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      apikey: SUPABASE_KEY,
+    headers: authHeaders({
       "Content-Type": "image/png",
       "x-upsert": "true",
-    },
+    }),
     body: buf,
   });
   if (!r.ok) throw new Error("storage_failed " + r.status + " " + (await r.text()));
